@@ -16,7 +16,7 @@ namespace Web.Pages.Administrativo
         public ReservaVM Reserva { get; set; } = new();
         public string? Error { get; set; }
 
-        public IActionResult OnGet(int paciente, int centro, int esp, string? dia, string? desde, string? hasta, string? horario)
+        public IActionResult OnGet(int paciente, int centro, int esp, string? dia, string? desde, string? hasta, string? horario, string? mes)
         {
             try
             {
@@ -24,7 +24,7 @@ namespace Web.Pages.Administrativo
                 if (Paciente == null) return RedirectToPage("Pacientes");
                 turnos.Actualizar();
                 Reserva = ReservaVM.Armar(turnos, centro, esp, dia == null ? null : Formato.Fecha(dia),
-                                          ReservaVM.FechaOpcional(desde), ReservaVM.FechaOpcional(hasta), horario);
+                                          ReservaVM.FechaOpcional(desde), ReservaVM.FechaOpcional(hasta), horario, mes);
                 Reserva.Centros = new CentroSaludNegocio().Listar();
                 Reserva.Especialidades = new EspecialidadNegocio().Listar();
                 Reserva.PermiteEspera = false;

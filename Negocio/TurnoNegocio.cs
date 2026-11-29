@@ -130,6 +130,12 @@ namespace Negocio
             // Aunque acepte un segundo turno de la especialidad, nunca dos turnos a la misma hora
             if (datos.DePaciente(idPaciente).Any(t => t.FechaHora == fechaHora && t.Estado is "PendienteConfirmacion" or "Confirmado"))
                 throw new Exception($"{ficha.Nombre} ya tiene un turno a esa misma hora. Elegí otro horario.");
+            // Regla estricta: nunca dos turnos de la misma especialidad el mismo día, ni siquiera en otro centro (no se puede aceptar)
+            var mismoDia = datos.DePaciente(idPaciente).FirstOrDefault(t => t.IdEspecialidad == agenda.IdEspecialidad
+                && t.FechaHora.Date == fechaHora.Date && (t.Estado == "PendienteConfirmacion" || t.Estado == "Confirmado"));
+            if (mismoDia != null)
+                throw new Exception($"{ficha.Nombre} ya tiene un turno de {agenda.Especialidad} ese mismo día ({mismoDia.Hora} hs en {mismoDia.Centro}). " +
+                                    "No se puede sacar otro turno de la misma especialidad el mismo día: elegí otra fecha.");
             if (!aceptaDuplicado)
             {
                 var activo = TurnoActivoEnEspecialidad(idPaciente, agenda.IdEspecialidad);

@@ -17,7 +17,7 @@ namespace Web.Pages.Pacientes
         public int Persona { get; set; }
         public string? Error { get; set; }
 
-        private void Cargar(int persona, int centro, int esp, string? dia, string? desde, string? hasta, string? horario)
+        private void Cargar(int persona, int centro, int esp, string? dia, string? desde, string? hasta, string? horario, string? mes)
         {
             if (!CargarTitular()) return;
             turnos.Actualizar();
@@ -26,7 +26,7 @@ namespace Web.Pages.Pacientes
             try
             {
                 Reserva = ReservaVM.Armar(turnos, centro, esp, dia == null ? null : Formato.Fecha(dia),
-                                          ReservaVM.FechaOpcional(desde), ReservaVM.FechaOpcional(hasta), horario);
+                                          ReservaVM.FechaOpcional(desde), ReservaVM.FechaOpcional(hasta), horario, mes);
                 Reserva.Centros = new CentroSaludNegocio().Listar();
                 Reserva.Especialidades = new EspecialidadNegocio().Listar();
                 Reserva.PermiteEspera = true;
@@ -41,8 +41,8 @@ namespace Web.Pages.Pacientes
             }
         }
 
-        public void OnGet(int persona, int centro, int esp, string? dia, string? desde, string? hasta, string? horario) =>
-            Cargar(persona, centro, esp, dia, desde, hasta, horario);
+        public void OnGet(int persona, int centro, int esp, string? dia, string? desde, string? hasta, string? horario, string? mes) =>
+            Cargar(persona, centro, esp, dia, desde, hasta, horario, mes);
 
         public IActionResult OnPostReservar(int persona, int centro, int esp, string slot, bool aceptaDuplicado, string? desde, string? hasta, string? horario)
         {

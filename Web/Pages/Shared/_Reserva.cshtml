@@ -17,7 +17,9 @@
         </select>
     </div>
 </div>
-@* RF3: rango de fechas y horario preferido (opcionales) *@
+@* RF3: rango de fechas y horario preferido (opcionales). Van plegados para no complicar la pantalla: el calendario ya muestra los días con turnos. *@
+<details class="tt-more" open="@Model.HayFiltros">
+<summary>Filtrar por horario o fechas (opcional)</summary>
 <fieldset class="tt-booking-filters tt-booking-filters-extra">
     <legend class="visually-hidden">Filtros opcionales</legend>
     <div>
@@ -37,6 +39,7 @@
         </select>
     </div>
 </fieldset>
+</details>
 <noscript><button type="submit" class="tt-button tt-button-red mb-3">Buscar</button></noscript>
 
 @if (Model.AvisoDuplicado != null && Model.SlotDuplicado != null)
@@ -68,38 +71,113 @@ else if (Model.Dias.Count == 0)
 }
 else
 {
-    <h2 class="tt-booking-subtitle">Elegí un día</h2>
-    <ul class="tt-daychips">
-        @foreach (var d in Model.Dias)
-        {
-            <li>
-                <a class="@(d.Dia == Model.Dia ? "sel" : "")" href="@Model.Enlace(d.Dia)" aria-current="@(d.Dia == Model.Dia ? "date" : null)">
-                    <small>@Formato.DiasCorto[(int)d.Dia.DayOfWeek]</small>
-                    <b>@d.Dia.Day/@d.Dia.Month.ToString("00")</b>
-                    <small>@d.Turnos libre@(d.Turnos == 1 ? "" : "s")</small>
-                </a>
-            </li>
-        }
-    </ul>
+    var mes = Model.Mes;
+    int desfase = ((int)mes.DayOfWeek + 6) % 7;                       // la semana empieza el lunes
+    int diasDelMes = DateTime.DaysInMonth(mes.Year, mes.Month);
+    int celdas = (int)Math.Ceiling((desfase + diasDelMes) / 7.0) * 7;
+    string nombreMes = char.ToUpper(Formato.MesesLargo[mes.Month - 1][0]) + Formato.MesesLargo[mes.Month - 1][1..] + " " + mes.Year;
+    var delMes = Model.TurnosPorDia.Where(kv => kv.Key.Year == mes.Year && kv.Key.Month == mes.Month).ToList();
+    var semana = new[] { "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom" };
+    <section class="tt-month" aria-labelledby="mes-titulo">
+        <h2 class="tt-booking-subtitle tt-big">Elegí el día</h2>
+        <p class="tt-month-help">Los días en <strong>verde</strong> tienen turnos disponibles. <strong>Tocá un día verde</strong> para ver los horarios. Para ver otro mes, usá los botones <strong>Mes anterior</strong> y <strong>Mes siguiente</strong>.</p>
 
-    <h2 class="tt-booking-subtitle">@Formato.FechaLarga(Model.Dia!.Value) · @Model.Slots.Count horario@(Model.Slots.Count == 1 ? "" : "s")</h2>
-    <ul class="tt-booking-slots">
-        @foreach (var s in Model.Slots)
-        {
-            <li class="tt-booking-slot">
-                <span class="tt-booking-calendar" aria-hidden="true">▦</span>
-                <div class="tt-booking-slot-info">
-                    <strong>@s.FechaHora.ToString("HH:mm") hs · @s.Profesional</strong>
-                    <span>@s.Especialidad · @s.Centro</span>
-                </div>
-                <button type="submit" class="tt-booking-reserve" formmethod="post" formaction="?handler=Reservar"
-                        name="slot" value="@s.IdAgenda|@s.FechaHora.ToString("yyyyMMddHHmm")"
-                        data-confirm="¿Querés reservar el turno del @s.FechaHora.ToString("dd/MM") a las @s.FechaHora.ToString("HH:mm")?" data-confirm-titulo="Reservar turno" data-confirm-si="Sí, reservar" data-confirm-tipo="info">
-                    @Model.TextoBoton
-                </button>
-            </li>
-        }
-    </ul>
+        <div class="tt-month-nav">
+            @if (Model.HayMesAnterior)
+            {
+                <a class="tt-month-btn" href="@Model.EnlaceMes(mes.AddMonths(-1))" rel="prev"><span aria-hidden="true">‹</span> Mes anterior</a>
+            }
+            else
+            {
+                <span class="tt-month-btn off" aria-disabled="true"><span aria-hidden="true">‹</span> Mes anterior</span>
+            }
+            <h3 id="mes-titulo">@nombreMes</h3>
+            @if (Model.HayMesSiguiente)
+            {
+                <a class="tt-month-btn" href="@Model.EnlaceMes(mes.AddMonths(1))" rel="next">Mes siguiente <span aria-hidden="true">›</span></a>
+            }
+            else
+            {
+                <span class="tt-month-btn off" aria-disabled="true">Mes siguiente <span aria-hidden="true">›</span></span>
+            }
+        </div>
+
+        <p class="tt-month-count" role="status">
+            @if (delMes.Count > 0)
+            {
+                <text>En @nombreMes hay turnos en <strong>@delMes.Count día@(delMes.Count == 1 ? "" : "s")</strong>.</text>
+            }
+            else
+            {
+                <text>En @nombreMes <strong>no hay turnos disponibles</strong>. Probá con otro mes.</text>
+            }
+        </p>
+
+        <div class="tt-month-grid" role="group" aria-label="Calendario de @nombreMes">
+            @foreach (var nombre in semana) { <div class="tt-month-dow" aria-hidden="true">@nombre</div> }
+            @for (int i = 0; i < celdas; i++)
+            {
+                int numero = i - desfase + 1;
+                if (numero < 1 || numero > diasDelMes)
+                {
+                    <div class="tt-day blank" aria-hidden="true"></div>
+                    continue;
+                }
+                var dia = new DateTime(mes.Year, mes.Month, numero);
+                bool hoy = dia.Date == DateTime.Today;
+                if (Model.TurnosPorDia.TryGetValue(dia, out int libres))
+                {
+                    bool elegido = dia == Model.Dia;
+                    string texto = libres + (libres == 1 ? " turno" : " turnos");
+                    <a class="tt-day ok@(elegido ? " sel" : "")@(hoy ? " today" : "")" href="@Model.Enlace(dia)"
+                       aria-label="@Formato.FechaLarga(dia): @texto libres@(elegido ? ", día elegido" : "")" aria-current="@(elegido ? "date" : null)">
+                        <span class="tt-day-num">@numero</span>
+                        <span class="tt-day-n">@texto</span>
+                    </a>
+                }
+                else
+                {
+                    <div class="tt-day none@(hoy ? " today" : "")" aria-label="@Formato.FechaLarga(dia): sin turnos@(hoy ? ", hoy" : "")" role="img">
+                        <span class="tt-day-num">@numero</span>
+                        <span class="tt-day-n">sin turnos</span>
+                    </div>
+                }
+            }
+        </div>
+
+        <ul class="tt-month-legend" aria-label="Referencias del calendario">
+            <li><span class="tt-leg ok" aria-hidden="true"></span> Verde: hay turnos disponibles</li>
+            <li><span class="tt-leg none" aria-hidden="true"></span> Gris: no hay turnos</li>
+            <li><span class="tt-leg sel" aria-hidden="true"></span> Verde oscuro: el día que elegiste</li>
+        </ul>
+    </section>
+
+    @if (Model.Dia.HasValue)
+    {
+        <h2 id="horarios" class="tt-booking-subtitle tt-big" tabindex="-1">Elegí el horario del @Formato.FechaLarga(Model.Dia.Value).ToLowerInvariant()</h2>
+        <p class="tt-month-help">Hay <strong>@Model.Slots.Count horario@(Model.Slots.Count == 1 ? "" : "s")</strong> disponible@(Model.Slots.Count == 1 ? "" : "s") ese día. Tocá <strong>@Model.TextoBoton</strong> en el que prefieras.</p>
+        <ul class="tt-booking-slots tt-slots-big">
+            @foreach (var s in Model.Slots)
+            {
+                <li class="tt-booking-slot">
+                    <span class="tt-booking-calendar" aria-hidden="true">▦</span>
+                    <div class="tt-booking-slot-info">
+                        <strong>@s.FechaHora.ToString("HH:mm") hs · @s.Profesional</strong>
+                        <span>@s.Especialidad · @s.Centro</span>
+                    </div>
+                    <button type="submit" class="tt-booking-reserve" formmethod="post" formaction="?handler=Reservar"
+                            name="slot" value="@s.IdAgenda|@s.FechaHora.ToString("yyyyMMddHHmm")"
+                            data-confirm="¿Querés reservar el turno del @s.FechaHora.ToString("dd/MM") a las @s.FechaHora.ToString("HH:mm")?" data-confirm-titulo="Reservar turno" data-confirm-si="Sí, reservar" data-confirm-tipo="info">
+                        @Model.TextoBoton
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="tt-info"><span>👆 Este mes todavía no elegiste ningún día. Tocá un día en verde del calendario para ver sus horarios.</span></div>
+    }
 }
 
 @if (Model.BuscoAlgo && Model.PermiteEspera)

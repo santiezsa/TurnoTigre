@@ -196,6 +196,15 @@ Más detalle: [`PANTALLAS.md`](PANTALLAS.md) (todas las pantallas y reglas) y [`
 - Sin SMTP configurado (`Host` vacío) el correo no se envía: el enlace queda escrito en la consola donde corre `dotnet run`, en el aviso "SMTP no configurado". En desarrollo conviene usar Mailpit (ver el paso 6 de la instalación) para ver los mails en el navegador.
 - `Demo:MostrarCuentasDePrueba` muestra u oculta los datos de prueba en las pantallas de ingreso. Viene en `false` en `appsettings.json`; para verlos en tu máquina, ponelo en `true` en `appsettings.Development.json` (que no se sube al repo).
 
+## Avisos por WhatsApp
+
+Los mismos avisos que salen por mail (reserva, confirmación, cancelación, recordatorios y reasignación) salen también por WhatsApp, al celular que el paciente cargó (si es un familiar sin cuenta, al de su titular). Usa la API oficial de WhatsApp (Cloud API de Meta) y el mismo motor en segundo plano que los mails: cada 5 minutos copia los avisos vigentes al canal `WhatsApp` y los envía.
+
+- **Configuración:** sección `WhatsApp` (`Token`, `NumeroId`, `Plantilla`, `Idioma`, `Version`). El token va en `appsettings.Development.json` o en variables de entorno (`WhatsApp__Token`, `WhatsApp__NumeroId`), nunca en `appsettings.json`. Sin `Token` y `NumeroId` no se envía nada: el aviso queda en la consola y el resto del sistema funciona igual.
+- **Plantilla:** WhatsApp solo permite iniciar la conversación con una plantilla aprobada por Meta. Hay que crear una de categoría *Utilidad*, idioma español (Argentina), con este cuerpo y un único parámetro: `TurnoTigre - Municipio de Tigre: {{1}}`. Su nombre es el de `WhatsApp:Plantilla` (por defecto `aviso_turno`).
+- **Teléfono:** se acepta con o sin 0, 15 o +54 (`11 5555-1234`, `011 15 5555-1234`, `+54 9 11 5555-1234`). Si no se puede interpretar como celular argentino, el aviso se descarta.
+- **Consentimiento:** WhatsApp exige que la persona haya aceptado recibir mensajes. Antes de usarlo con pacientes reales conviene agregar esa aceptación al registro.
+
 ## Cifrado de los datos de salud
 
 - La historia clínica se guarda **cifrada** (AES-256-GCM): grupo sanguíneo, alergias, enfermedades crónicas, patologías, los textos de cada consulta y el contenido de los archivos adjuntos. En la base se ve texto ilegible (`enc:v1:...`); la aplicación lo descifra al mostrarlo. Peso y altura quedan como números.

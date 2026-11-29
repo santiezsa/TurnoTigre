@@ -74,6 +74,7 @@ Cifrador.Configurar(claveCifrado == "" ? Cifrador.ClaveDeDesarrollo : claveCifra
 builder.Services.AddMemoryCache();
 builder.Services.AddRazorPages();
 builder.Services.AddSingleton<CorreoService>();
+builder.Services.AddSingleton<WhatsAppService>();
 builder.Services.AddSingleton<ProteccionIngreso>();
 builder.Services.AddHostedService<MantenimientoTurnosService>();
 

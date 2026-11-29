@@ -15,5 +15,18 @@ namespace Negocio
         }
 
         public void MarcarCorreoEnviado(int idNotificacion) => datos.MarcarCorreoEnviado(idNotificacion);
+
+        /// <summary>Copia los avisos vigentes a WhatsApp y devuelve los que todavía no salieron (ya sin los vencidos).</summary>
+        public List<WhatsAppPendiente> WhatsAppPendientes()
+        {
+            datos.DescartarCorreosVencidos();
+            datos.EncolarWhatsApp();
+            return datos.WhatsAppPendientes();
+        }
+
+        public void MarcarWhatsAppEnviado(int idNotificacion) => datos.MarcarWhatsApp(idNotificacion, "Enviada");
+
+        /// <summary>El teléfono no sirve: se descarta el aviso para no reintentarlo todo el tiempo.</summary>
+        public void DescartarWhatsApp(int idNotificacion) => datos.MarcarWhatsApp(idNotificacion, "Descartada");
     }
 }

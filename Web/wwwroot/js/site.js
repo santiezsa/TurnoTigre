@@ -243,3 +243,28 @@ document.querySelectorAll('form[data-habilitar]').forEach(function (f) {
         if (alternativo) c.setAttribute('aria-label', alternativo);
     });
 })();
+
+
+// Calendario de turnos: al tocar un día se baja a los horarios; al cambiar de mes o filtros se queda donde estaba (no salta arriba)
+(function () {
+    var K = 'tt-scroll';
+    function guardar(v) { try { sessionStorage.setItem(K, v); } catch (e) { } }
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a.tt-day, a.tt-month-btn') : null;
+        if (!a) return;
+        guardar(a.classList.contains('tt-day') ? 'horarios' : String(window.scrollY));
+    });
+    var f = document.querySelector('form select#centro');
+    if (f) document.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('form select, form input[type=date]')) guardar(String(window.scrollY)); });
+    window.addEventListener('load', function () {
+        var v = null;
+        try { v = sessionStorage.getItem(K); sessionStorage.removeItem(K); } catch (e) { }
+        if (!v) return;
+        if (v === 'horarios') {
+            var h = document.getElementById('horarios');
+            if (h) { h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        } else {
+            window.scrollTo(0, parseInt(v, 10) || 0);
+        }
+    });
+})();

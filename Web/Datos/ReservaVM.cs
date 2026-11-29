@@ -13,6 +13,21 @@ namespace Web.Datos
         public int IdEspecialidad { get; set; }
         public DateTime? Dia { get; set; }
         public List<(DateTime Dia, int Turnos)> Dias { get; set; } = new();
+        /// <summary>Turnos libres de cada día con disponibilidad (para pintar el calendario).</summary>
+        public Dictionary<DateTime, int> TurnosPorDia { get; set; } = new();
+        /// <summary>Primer día del mes que muestra el calendario.</summary>
+        public DateTime Mes { get; set; } = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        public DateTime MesMin => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        public DateTime MesMax
+        {
+            get
+            {
+                var ultimo = DateTime.Today.AddDays(Negocio.TurnoNegocio.DiasDeBusqueda - 1);
+                return new DateTime(ultimo.Year, ultimo.Month, 1);
+            }
+        }
+        public bool HayMesAnterior => Mes > MesMin;
+        public bool HayMesSiguiente => Mes < MesMax;
         public List<SlotDisponible> Slots { get; set; } = new();
         public bool BuscoAlgo => IdCentro > 0 && IdEspecialidad > 0;
         public bool PermiteEspera { get; set; }
@@ -32,7 +47,7 @@ namespace Web.Datos
         public string Maximo => DateTime.Today.AddDays(Negocio.TurnoNegocio.DiasDeBusqueda - 1).ToString("yyyy-MM-dd");
 
         public static ReservaVM Armar(Negocio.TurnoNegocio turnos, int idCentro, int idEsp, DateTime? dia,
-                                      DateTime? desde = null, DateTime? hasta = null, string? horario = null)
+                                      DateTime? desde = null, DateTime? hasta = null, string? horario = null, string? mes = null)
         {
             var vm = new ReservaVM
             {
@@ -44,9 +59,32 @@ namespace Web.Datos
             try { todos = turnos.Buscar(idCentro, idEsp, vm.Desde, vm.Hasta, vm.Horario); }
             catch (Exception ex) when (ex.GetType() == typeof(Exception)) { vm.ErrorFiltros = ex.Message; return vm; }
             vm.Dias = todos.GroupBy(s => s.FechaHora.Date).Select(g => (g.Key, g.Sum(x => x.Cupos))).OrderBy(x => x.Key).ToList();
+            vm.TurnosPorDia = vm.Dias.ToDictionary(x => x.Dia, x => x.Turnos);
             if (vm.Dias.Count == 0) return vm;
-            vm.Dia = (dia.HasValue && vm.Dias.Any(d => d.Dia == dia.Value.Date)) ? dia.Value.Date : vm.Dias[0].Dia;
-            vm.Slots = todos.Where(s => s.FechaHora.Date == vm.Dia).OrderBy(s => s.FechaHora).ThenBy(s => s.Profesional).ToList();
+
+            var mesPedido = MesOpcional(mes);
+            if (dia.HasValue && vm.TurnosPorDia.ContainsKey(dia.Value.Date))
+            {
+                // Se eligió un día con turnos: el calendario muestra el mes de ese día
+                vm.Dia = dia.Value.Date;
+                vm.Mes = new DateTime(vm.Dia.Value.Year, vm.Dia.Value.Month, 1);
+            }
+            else if (mesPedido.HasValue)
+            {
+                // Se cambió de mes con las flechas: se muestra ese mes y queda elegido su primer día con turnos (si tiene)
+                var m = mesPedido.Value < vm.MesMin ? vm.MesMin : mesPedido.Value > vm.MesMax ? vm.MesMax : mesPedido.Value;
+                vm.Mes = m;
+                var primero = vm.Dias.Where(d => d.Dia.Year == m.Year && d.Dia.Month == m.Month).Select(d => (DateTime?)d.Dia).FirstOrDefault();
+                vm.Dia = primero;
+            }
+            else
+            {
+                vm.Dia = vm.Dias[0].Dia;
+                vm.Mes = new DateTime(vm.Dia.Value.Year, vm.Dia.Value.Month, 1);
+            }
+            vm.Slots = vm.Dia.HasValue
+                ? todos.Where(s => s.FechaHora.Date == vm.Dia).OrderBy(s => s.FechaHora).ThenBy(s => s.Profesional).ToList()
+                : new List<SlotDisponible>();
             return vm;
         }
 
@@ -62,8 +100,29 @@ namespace Web.Datos
             if (Hasta.HasValue) p.Add(new("hasta", Hasta.Value.ToString("yyyy-MM-dd")));
             if (Horario != "") p.Add(new("horario", Horario));
             p.Add(new("dia", dia.ToString("yyyy-MM-dd")));
+            p.Add(new("mes", dia.ToString("yyyy-MM")));
             return "?" + string.Join("&", p.Select(x => x.Key + "=" + Uri.EscapeDataString(x.Value)));
         }
+
+        /// <summary>Enlace para pasar a otro mes del calendario conservando la búsqueda.</summary>
+        public string EnlaceMes(DateTime mes)
+        {
+            var p = new List<KeyValuePair<string, string>>(Fijos)
+            {
+                new("centro", IdCentro.ToString()),
+                new("esp", IdEspecialidad.ToString())
+            };
+            if (Desde.HasValue) p.Add(new("desde", Desde.Value.ToString("yyyy-MM-dd")));
+            if (Hasta.HasValue) p.Add(new("hasta", Hasta.Value.ToString("yyyy-MM-dd")));
+            if (Horario != "") p.Add(new("horario", Horario));
+            p.Add(new("mes", mes.ToString("yyyy-MM")));
+            return "?" + string.Join("&", p.Select(x => x.Key + "=" + Uri.EscapeDataString(x.Value)));
+        }
+
+        /// <summary>Interpreta un parámetro "yyyy-MM" (mes del calendario); null si viene vacío o no es válido.</summary>
+        public static DateTime? MesOpcional(string? texto) =>
+            DateTime.TryParseExact(texto, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var f)
+                ? new DateTime(f.Year, f.Month, 1) : null;
 
         /// <summary>Convierte un parámetro "yyyy-MM-dd" de la búsqueda en fecha (null si viene vacío o no es una fecha).</summary>
         public static DateTime? FechaOpcional(string? texto) =>
