@@ -30,7 +30,10 @@ namespace Web.Servicios
 
             try
             {
-                string remitente = config["Correo:Remitente"] ?? config["Correo:Usuario"] ?? "no-responder@tigre.gob.ar";
+                // Dirección del remitente (si viene vacía se usa el usuario de la cuenta) y nombre que ve el destinatario en la bandeja
+                string remitente = new[] { config["Correo:Remitente"], config["Correo:Usuario"] }
+                    .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim() ?? "no-responder@tigre.gob.ar";
+                string? nombre = config["Correo:NombreRemitente"];
                 using var smtp = new SmtpClient(config["Correo:Host"], int.TryParse(config["Correo:Puerto"], out int p) ? p : 587)
                 {
                     EnableSsl = !string.Equals(config["Correo:Ssl"], "false", StringComparison.OrdinalIgnoreCase),
@@ -38,7 +41,8 @@ namespace Web.Servicios
                         ? null
                         : new NetworkCredential(config["Correo:Usuario"], config["Correo:Clave"])
                 };
-                using var mensaje = new MailMessage(remitente, destino, asunto, cuerpo);
+                var de = string.IsNullOrWhiteSpace(nombre) ? new MailAddress(remitente) : new MailAddress(remitente, nombre.Trim());
+                using var mensaje = new MailMessage(de, new MailAddress(destino)) { Subject = asunto, Body = cuerpo };
                 await smtp.SendMailAsync(mensaje);
                 return true;
             }
